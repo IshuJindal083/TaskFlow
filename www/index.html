@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskFlow — Daily Task Manager</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#f7f5f0; --surface:#fff; --surface2:#f0ede6;
+  --accent:#3B6D11; --accent2:#639922;
+  --text:#2C2C2A; --text2:#5F5E5A; --text3:#888780;
+  --border:rgba(44,44,42,0.12);
+  --danger:#E24B4A; --warn:#BA7517; --r:10px;
+  --tag-daily-bg:#EAF3DE; --tag-daily-col:#3B6D11;
+  --tag-special-bg:#FAEEDA; --tag-special-col:#BA7517;
+  --tag-sched-bg:#E6EEF8; --tag-sched-col:#2E5FA0;
+  --tag-cal-bg:#F0E6F8; --tag-cal-col:#7B2EA0;
+  --streak-bg:#FAEEDA; --streak-col:#BA7517;
+  --heat0:#f0ede6; --heat0-border:#ccc;
+  --goal-done-bg:#EAF3DE;
+}
+html.dark {
+  --bg:#141412; --surface:#1e1d1a; --surface2:#272521;
+  --accent:#639922; --accent2:#97C459;
+  --text:#e8e4db; --text2:#a8a49c; --text3:#6b6860;
+  --border:rgba(232,228,219,0.1);
+  --danger:#f07070; --warn:#d4913a;
+  --tag-daily-bg:#1e2e10; --tag-daily-col:#97C459;
+  --tag-special-bg:#2e2010; --tag-special-col:#d4913a;
+  --tag-sched-bg:#1a2236; --tag-sched-col:#7aa3e0;
+  --tag-cal-bg:#2a1636; --tag-cal-col:#c07ae0;
+  --streak-bg:#2e2010; --streak-col:#d4913a;
+  --heat0:#272521; --heat0-border:#3a3830;
+  --goal-done-bg:#1e2e10;
+}
+body{font-family:'Georgia',serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .2s,color .2s}
+h1{font-size:28px;font-weight:normal;letter-spacing:-.5px}
+h2{font-size:12px;font-weight:500;font-family:'Courier New',monospace;letter-spacing:.8px;text-transform:uppercase;color:var(--text2);margin-bottom:12px}
+.app{max-width:980px;margin:0 auto;padding:28px 18px}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px}
+.header-left{display:flex;align-items:baseline;gap:14px}
+.tagline{font-size:13px;font-family:'Courier New',monospace;color:var(--text3)}
+.date-badge{font-family:'Courier New',monospace;font-size:13px;color:var(--text3);background:var(--surface);border:.5px solid var(--border);padding:7px 16px;border-radius:20px}
+.theme-toggle{background:var(--surface);border:.5px solid var(--border);color:var(--text2);padding:7px 14px;border-radius:20px;font-family:'Courier New',monospace;font-size:13px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:7px}
+.theme-toggle:hover{background:var(--surface2);color:var(--text)}
+
+.tabs{display:flex;gap:3px;background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:4px;margin-bottom:24px;flex-wrap:wrap}
+.tab{flex:1;min-width:60px;padding:8px 6px;border:none;background:transparent;border-radius:7px;font-size:12px;font-family:'Courier New',monospace;cursor:pointer;color:var(--text2);transition:all .15s;letter-spacing:.2px;white-space:nowrap}
+.tab.active{background:var(--accent);color:white}
+.tab:hover:not(.active){background:var(--surface2)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}.tabs{max-width:100%}}
+
+.card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:20px}
+.card+.card{margin-top:18px}
+
+input,select{font-family:'Georgia',serif;font-size:14px;background:var(--bg);color:var(--text);border:.5px solid var(--border);border-radius:7px;outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(99,153,34,.1)}
+.input-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.input-row input,.input-row select{flex:1;min-width:100px;padding:9px 13px}
+.btn{padding:9px 18px;background:var(--accent);color:white;border:none;border-radius:7px;font-size:13px;cursor:pointer;font-family:'Courier New',monospace;white-space:nowrap;letter-spacing:.3px;transition:background .15s}
+.btn:hover{background:var(--accent2)}
+.btn-sm{padding:5px 10px;font-size:11px;background:transparent;border:.5px solid var(--border);color:var(--text2);border-radius:6px;cursor:pointer;font-family:'Courier New',monospace;transition:all .15s}
+.btn-sm:hover{background:var(--surface2)}
+.btn-danger{border-color:rgba(226,75,74,.4);color:var(--danger)}
+.btn-danger:hover{background:rgba(226,75,74,.06)}
+
+.task-list{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto;padding-right:2px}
+.task-list::-webkit-scrollbar{width:4px}
+.task-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.task-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border:.5px solid var(--border);border-radius:8px;background:var(--bg);transition:all .15s}
+.task-item:hover{border-color:rgba(44,44,42,.22)}
+.task-item.done{opacity:.44}
+.task-item.done .task-text{text-decoration:line-through;color:var(--text3)}
+.checkbox{width:18px;height:18px;border:1.5px solid var(--border);border-radius:4px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s;user-select:none}
+.checkbox:hover{border-color:var(--accent2)}
+.checkbox.checked{background:var(--accent);border-color:var(--accent)}
+.checkbox.checked::after{content:'✓';color:white;font-size:11px;font-family:sans-serif}
+.task-text{flex:1;font-size:14px;line-height:1.4}
+.task-tag{font-size:10px;font-family:'Courier New',monospace;padding:2px 8px;border-radius:10px;background:var(--tag-daily-bg);color:var(--tag-daily-col);flex-shrink:0;letter-spacing:.3px}
+.task-tag.special{background:var(--tag-special-bg);color:var(--tag-special-col)}
+.task-tag.sched{background:var(--tag-sched-bg);color:var(--tag-sched-col)}
+.task-tag.cal{background:var(--tag-cal-bg);color:var(--tag-cal-col)}
+
+.empty{text-align:center;padding:30px 14px;color:var(--text3);font-size:13px;font-family:'Courier New',monospace;line-height:1.7}
+.progress-wrap{margin-bottom:14px}
+.progress-bar-wrap{height:7px;background:var(--surface2);border-radius:10px;overflow:hidden;margin:5px 0}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:10px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.progress-label{font-size:12px;font-family:'Courier New',monospace;color:var(--text3)}
+
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.stat{background:var(--surface);border:.5px solid var(--border);border-radius:8px;padding:14px 10px;text-align:center}
+.stat-num{font-size:24px;font-weight:normal;color:var(--text);font-family:'Georgia',serif}
+.stat-lbl{font-size:11px;font-family:'Courier New',monospace;color:var(--text3);margin-top:2px;letter-spacing:.4px}
+
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:18px}
+.day-cell{border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:9px 3px}
+.day-cell .dc-name{font-size:10px;font-family:'Courier New',monospace}
+.day-cell .dc-date{font-size:9px;font-family:'Courier New',monospace;opacity:.7;margin-top:1px}
+.day-cell .dc-pct{font-size:13px;font-weight:500;margin-top:4px;font-family:'Courier New',monospace}
+.day-cell.today{outline:2px solid var(--accent);outline-offset:1px}
+
+.breakdown-item{margin-bottom:14px}
+.breakdown-header{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;flex-wrap:wrap;gap:4px}
+.breakdown-name{font-family:'Courier New',monospace}
+.breakdown-count{color:var(--text2)}
+
+.month-hdr-row{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:5px}
+.month-dn{text-align:center;font-size:10px;font-family:'Courier New',monospace;color:var(--text3);padding:3px 0}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.month-cell{border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 2px;min-height:44px;cursor:pointer;transition:opacity .1s;position:relative}
+.month-cell:hover{opacity:.85}
+.month-cell .mc-date{font-size:12px;font-family:'Courier New',monospace}
+.month-cell .mc-pct{font-size:9px;font-family:'Courier New',monospace;opacity:.8;margin-top:1px}
+.month-cell .mc-dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);position:absolute;top:4px;right:4px}
+.month-cell.today{outline:2px solid var(--accent);outline-offset:1px}
+.month-cell.future-tasks{outline:1.5px dashed var(--accent2);outline-offset:1px}
+
+.legend{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.legend-label{font-size:11px;font-family:'Courier New',monospace;color:var(--text3)}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;font-family:'Courier New',monospace;color:var(--text2)}
+.legend-dot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.streak-badge{display:inline-flex;align-items:center;gap:6px;background:var(--streak-bg);color:var(--streak-col);font-family:'Courier New',monospace;font-size:12px;padding:5px 12px;border-radius:20px;margin-bottom:14px}
+
+/* Day picker */
+.day-picker{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.dpbtn{width:32px;height:32px;border-radius:50%;border:.5px solid var(--border);background:var(--surface2);color:var(--text2);font-family:'Courier New',monospace;font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center}
+.dpbtn.on{background:var(--accent);color:white;border-color:var(--accent)}
+.dpbtn:hover:not(.on){border-color:var(--accent2);color:var(--accent2)}
+
+/* Goals */
+.goal-item{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:.5px solid var(--border);border-radius:8px;background:var(--bg);margin-bottom:7px}
+.goal-item.done-goal{background:var(--goal-done-bg);border-color:rgba(59,109,17,.15)}
+.goal-item.done-goal .goal-txt{text-decoration:line-through;opacity:.55}
+.goal-body{flex:1}
+.goal-txt{font-size:14px;line-height:1.4}
+.goal-actions{display:flex;gap:6px;flex-shrink:0}
+
+/* Calendar day modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--surface);border-radius:var(--r);padding:24px;width:100%;max-width:440px;border:.5px solid var(--border);max-height:80vh;overflow-y:auto}
+.modal h3{font-size:16px;font-weight:normal;font-family:'Georgia',serif;margin-bottom:16px;color:var(--text)}
+.modal-close{float:right;cursor:pointer;font-size:20px;color:var(--text3);background:none;border:none;line-height:1}
+.modal-close:hover{color:var(--text)}
+
+.about-block{font-size:14px;color:var(--text2);line-height:1.8}
+.about-block strong{color:var(--text);font-weight:500}
+
+/* routine row in settings */
+.ritem{display:flex;align-items:center;gap:10px;padding:10px 13px;border:.5px solid var(--border);border-radius:8px;background:var(--bg);margin-bottom:7px}
+.ritem-body{flex:1}
+.ritem-name{font-size:14px}
+.ritem-days{font-size:11px;font-family:'Courier New',monospace;color:var(--text3);margin-top:2px}
+
+/* plan-ahead note */
+.plan-note{font-size:12px;font-family:'Courier New',monospace;color:var(--accent2);margin-bottom:10px;padding:7px 12px;background:var(--tag-daily-bg);border-radius:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <h1>&#10003; TaskFlow</h1>
+      <span class="tagline">daily task manager</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="date-badge" id="date-badge"></div>
+      <button class="theme-toggle" onclick="toggleTheme()"><span id="theme-icon">☽</span><span id="theme-label"> Dark</span></button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')">Today</button>
+    <button class="tab" onclick="switchTab('tomorrow')">Tomorrow</button>
+    <button class="tab" onclick="switchTab('weekly')">Weekly</button>
+    <button class="tab" onclick="switchTab('monthly')">Monthly</button>
+    <button class="tab" onclick="switchTab('goals')">Goals</button>
+    <button class="tab" onclick="switchTab('settings')">Routines</button>
+  </div>
+  <div id="tab-today"></div>
+  <div id="tab-tomorrow" style="display:none"></div>
+  <div id="tab-weekly" style="display:none"></div>
+  <div id="tab-monthly" style="display:none"></div>
+  <div id="tab-goals" style="display:none"></div>
+  <div id="tab-settings" style="display:none"></div>
+  <div id="modal-root"></div>
+</div>
+<script>
+/* ── constants ── */
+const DAY_NAMES=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAY_SH=['Su','Mo','Tu','We','Th','Fr','Sa'];
+const MON_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* ── date helpers ── */
+function todayKey(){return fmtKey(new Date())}
+function fmtKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function tomorrowKey(){const d=new Date();d.setDate(d.getDate()+1);return fmtKey(d)}
+function keyToDate(k){const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
+function weekKey(d){const t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()+4-(t.getDay()||7));const y=t.getFullYear();const w=Math.ceil((((t-new Date(y,0,1))/864e5)+1)/7);return `${y}-W${String(w).padStart(2,'0')}`}
+function monthKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+
+/* ── storage ── */
+function loadRaw(){try{return JSON.parse(localStorage.getItem('taskflow_v3')||'{}')}catch{return {}}}
+function saveRaw(d){localStorage.setItem('taskflow_v3',JSON.stringify(d))}
+
+/* migrate from v2 — runs once on first open, copies all v2 data into v3 */
+function migrateV2(){
+  try{
+    const v2raw=localStorage.getItem('taskflow_v2');
+    if(!v2raw) return;
+    const old=JSON.parse(v2raw);
+    if(!old||(!old.routines&&!old.days)) return;
+
+    // Don't re-migrate if already done
+    const v3raw=localStorage.getItem('taskflow_v3');
+    if(v3raw){
+      try{ if(JSON.parse(v3raw)._migrated) return; }catch(e){}
+    }
+
+    // Build v3 object from v2 data
+    const cur={
+      _migrated:true,
+      routines:[],
+      days:{},
+      weeklyGoals:{},
+      monthlyGoals:{}
+    };
+
+    // Copy days exactly — v2 shape {routine:{id:bool},special:[]} is same as v3
+    if(old.days && typeof old.days==='object'){
+      cur.days=JSON.parse(JSON.stringify(old.days));
+    }
+
+    // Upgrade routines from {id,text} to {id,text,days:null,deletedAt:null}
+    if(Array.isArray(old.routines)){
+      old.routines.forEach(r=>{
+        cur.routines.push({
+          id:r.id,
+          text:r.text,
+          days:r.days||null,
+          deletedAt:r.deletedAt||null
+        });
+      });
+    }
+
+    localStorage.setItem('taskflow_v3',JSON.stringify(cur));
+    console.log('TaskFlow: migrated v2 to v3 ('+cur.routines.length+' routines, '+Object.keys(cur.days).length+' days)');
+  }catch(e){
+    console.warn('TaskFlow migration error:',e);
+  }
+}
+
+function getData(){
+  const d=loadRaw();
+  if(!d.routines) d.routines=[];
+  if(!d.days) d.days={};
+  if(!d.weeklyGoals) d.weeklyGoals={};
+  if(!d.monthlyGoals) d.monthlyGoals={};
+  return d;
+}
+
+/* ── routine helpers ── */
+// days:null = every day; days:[0..6] = specific weekdays
+function routineAppliesToDay(r,dow){
+  if(r.deletedAt) return false;
+  if(!r.days||r.days.length===0) return true;
+  return r.days.includes(dow);
+}
+
+function ensureDay(data,key){
+  if(!data.days[key]) data.days[key]={routine:{},special:[]};
+  const dow=keyToDate(key).getDay();
+  data.routines.forEach(r=>{
+    if(r.id in data.days[key].routine) return; // already tracked
+    if(r.deletedAt){
+      // if routine was deleted before this key, skip
+      const kd=keyToDate(key).getTime();
+      if(r.deletedAt<=kd) return;
+    }
+    if(routineAppliesToDay(r,dow)) data.days[key].routine[r.id]=false;
+  });
+  return key;
+}
+
+/* progress: only count routines that were actually tracked on that day */
+function getDayProgress(dayData,routines){
+  let total=0,done=0;
+  // count routines that appear in the day's routine map
+  Object.keys(dayData.routine||{}).forEach(id=>{
+    total++;
+    if(dayData.routine[id]) done++;
+  });
+  (dayData.special||[]).forEach(s=>{total++;if(s.done)done++});
+  return{total,done,pct:total===0?0:Math.round(done/total*100)};
+}
+
+/* ── theme ── */
+let isDark=localStorage.getItem('taskflow_theme')==='dark';
+function applyTheme(){
+  document.documentElement.classList.toggle('dark',isDark);
+  const ic=document.getElementById('theme-icon');
+  const lb=document.getElementById('theme-label');
+  if(ic) ic.textContent=isDark?'☀':'☽';
+  if(lb) lb.textContent=isDark?' Light':' Dark';
+}
+function toggleTheme(){isDark=!isDark;localStorage.setItem('taskflow_theme',isDark?'dark':'light');applyTheme()}
+
+/* ── streak ── */
+function calcStreak(data){
+  let s=0;const d=new Date();
+  while(true){
+    const k=fmtKey(d);const dd=data.days[k];
+    if(!dd) break;
+    const p=getDayProgress(dd,data.routines);
+    if(p.total===0||p.pct<100) break;
+    s++;d.setDate(d.getDate()-1);
+  }
+  return s;
+}
+
+/* ── tab routing ── */
+let activeTab='today';
+const ALL_TABS=['today','tomorrow','weekly','monthly','goals','settings'];
+function switchTab(t){
+  activeTab=t;
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',ALL_TABS[i]===t));
+  ALL_TABS.forEach(x=>document.getElementById('tab-'+x).style.display=x===t?'':'none');
+  render();
+}
+function render(){
+  if(activeTab==='today') renderDay(todayKey(),'today');
+  if(activeTab==='tomorrow') renderDay(tomorrowKey(),'tomorrow');
+  if(activeTab==='weekly') renderWeekly();
+  if(activeTab==='monthly') renderMonthly();
+  if(activeTab==='goals') renderGoals();
+  if(activeTab==='settings') renderSettings();
+}
+
+/* ── shared day renderer (today & tomorrow) ── */
+function renderDay(key,tabId){
+  const data=getData();
+  ensureDay(data,key);
+  saveRaw(data);
+  const day=data.days[key];
+  const prog=getDayProgress(day,data.routines);
+  const isToday=key===todayKey();
+  const streak=isToday?calcStreak(data):0;
+  const dow=keyToDate(key).getDay();
+  const activeRoutines=data.routines.filter(r=>routineAppliesToDay(r,dow)&&(r.id in day.routine));
+  const dt=keyToDate(key);
+  const dateLabel=dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+
+  let html='';
+  if(streak>0) html+=`<div class="streak-badge">&#128293; ${streak}-day streak — keep it up!</div>`;
+  if(!isToday) html+=`<div class="plan-note">📅 Planning ahead for ${dateLabel}</div>`;
+
+  html+=`<div class="grid2"><div class="card">
+    <div class="section-header"><h2>${isToday?'Daily Routines':'Routines for this day'}</h2></div>
+    <div class="progress-wrap">
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${prog.pct}%"></div></div>
+      <div class="progress-label">${prog.done} of ${prog.total} done — ${prog.pct}%</div>
+    </div>
+    <ul class="task-list">`;
+
+  if(activeRoutines.length===0) html+=`<div class="empty">No routines for ${DAY_NAMES[dow]}.<br>Add some in <strong>Routines</strong>.</div>`;
+  activeRoutines.forEach(r=>{
+    const done=!!day.routine[r.id];
+    const tag=r.days&&r.days.length?`<span class="task-tag sched">${r.days.map(i=>DAY_SH[i]).join(' ')}</span>`:`<span class="task-tag">daily</span>`;
+    html+=`<li class="task-item ${done?'done':''}">
+      <div class="checkbox ${done?'checked':''}" onclick="toggleRoutine('${key}','${r.id}')"></div>
+      <span class="task-text">${escH(r.text)}</span>${tag}
+    </li>`;
+  });
+
+  html+=`</ul></div><div class="card">
+    <div class="section-header"><h2>${isToday?"Today's Tasks":"Planned Tasks"}</h2></div>
+    <div class="input-row">
+      <input type="text" id="sp-input-${tabId}" placeholder="${isToday?'Add a task for today...':'Plan a task for this day...'}" onkeydown="if(event.key==='Enter')addSpecial('${key}','${tabId}')">
+      <button class="btn" onclick="addSpecial('${key}','${tabId}')">Add</button>
+    </div>
+    <ul class="task-list">`;
+
+  if(day.special.length===0) html+=`<div class="empty">No tasks yet.</div>`;
+  day.special.forEach((s,i)=>{
+    html+=`<li class="task-item ${s.done?'done':''}">
+      <div class="checkbox ${s.done?'checked':''}" onclick="toggleSpecial('${key}',${i})"></div>
+      <span class="task-text">${escH(s.text)}</span>
+      <span class="task-tag special">${isToday?'today':'planned'}</span>
+      <button class="btn-sm btn-danger" onclick="deleteSpecial('${key}',${i})">✕</button>
+    </li>`;
+  });
+
+  html+=`</ul></div></div>`;
+  document.getElementById('tab-'+tabId).innerHTML=html;
+}
+
+function toggleRoutine(key,id){const d=getData();d.days[key].routine[id]=!d.days[key].routine[id];saveRaw(d);render()}
+function toggleSpecial(key,i){const d=getData();d.days[key].special[i].done=!d.days[key].special[i].done;saveRaw(d);render()}
+function deleteSpecial(key,i){const d=getData();d.days[key].special.splice(i,1);saveRaw(d);render()}
+function addSpecial(key,tabId){
+  const inp=document.getElementById('sp-input-'+tabId);
+  const text=inp.value.trim();if(!text)return;
+  const d=getData();ensureDay(d,key);
+  d.days[key].special.push({text,done:false,created:Date.now()});
+  saveRaw(d);inp.value='';render();
+}
+
+/* ── WEEKLY ── */
+function renderWeekly(){
+  const data=getData();
+  const today=new Date();
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const dt=new Date(today);dt.setDate(dt.getDate()-i);
+    const k=fmtKey(dt);
+    const dd=data.days[k]||{routine:{},special:[]};
+    const prog=getDayProgress(dd,data.routines);
+    days.push({key:k,date:dt,prog,name:DAY_NAMES[dt.getDay()]});
+  }
+  const totalDone=days.reduce((s,d)=>s+d.prog.done,0);
+  const totalTasks=days.reduce((s,d)=>s+d.prog.total,0);
+  const avgPct=totalTasks===0?0:Math.round(totalDone/totalTasks*100);
+  const activeDays=days.filter(d=>d.prog.total>0).length;
+  const bestDay=days.reduce((b,d)=>d.prog.pct>b.prog.pct?d:b,days[0]);
+
+  const wk=weekKey(today);
+  const wGoals=(data.weeklyGoals[wk]||[]);
+  const wDone=wGoals.filter(g=>g.done).length;
+  const wPct=wGoals.length?Math.round(wDone/wGoals.length*100):0;
+
+  let html=`<div class="stats-grid">
+    <div class="stat"><div class="stat-num">${totalDone}</div><div class="stat-lbl">Tasks Done</div></div>
+    <div class="stat"><div class="stat-num">${avgPct}%</div><div class="stat-lbl">Avg. Rate</div></div>
+    <div class="stat"><div class="stat-num">${activeDays>0?bestDay.name:'—'}</div><div class="stat-lbl">Best Day</div></div>
+  </div>`;
+
+  // weekly goals
+  html+=`<div class="card">
+    <div class="section-header"><h2>This Week's Goals</h2><span style="font-size:12px;font-family:'Courier New',monospace;color:var(--text3)">${wDone}/${wGoals.length} · ${wPct}%</span></div>`;
+  if(wGoals.length){html+=`<div class="progress-bar-wrap" style="margin-bottom:12px"><div class="progress-bar-fill" style="width:${wPct}%"></div></div>`}
+  if(!wGoals.length) html+=`<div class="empty" style="padding:14px 0">No weekly goals yet.</div>`;
+  wGoals.forEach((g,i)=>{
+    html+=`<div class="goal-item ${g.done?'done-goal':''}">
+      <div class="checkbox ${g.done?'checked':''}" onclick="toggleGoal('w','${wk}',${i})"></div>
+      <div class="goal-body"><div class="goal-txt">${escH(g.text)}</div></div>
+      <div class="goal-actions"><button class="btn-sm btn-danger" onclick="deleteGoal('w','${wk}',${i})">✕</button></div>
+    </div>`;
+  });
+  html+=`<div class="input-row" style="margin-top:10px;margin-bottom:0">
+    <input type="text" id="wg-inp" placeholder="Add a goal for this week…" onkeydown="if(event.key==='Enter')addGoal('w','${wk}','wg-inp')">
+    <button class="btn" onclick="addGoal('w','${wk}','wg-inp')">Add</button>
+  </div></div>`;
+
+  // heatmap
+  html+=`<div class="card"><h2>7-Day Heatmap</h2><div class="week-grid">`;
+  days.forEach(d=>{
+    const it=d.key===todayKey();
+    const bg=d.prog.total>0?heatColor(d.prog.pct):'var(--surface2)';
+    const col=d.prog.total>0?heatText(d.prog.pct):'var(--text3)';
+    html+=`<div class="day-cell${it?' today':''}" style="background:${bg}">
+      <span class="dc-name" style="color:${col};opacity:.75">${d.name}</span>
+      <span class="dc-date" style="color:${col}">${d.date.getDate()}</span>
+      <span class="dc-pct" style="color:${col}">${d.prog.total===0?'—':d.prog.pct+'%'}</span>
+    </div>`;
+  });
+  html+=`</div>${legendHtml()}</div>`;
+
+  // breakdown
+  html+=`<div class="card"><h2>Daily Breakdown</h2>`;
+  days.slice().reverse().forEach(d=>{
+    const it=d.key===todayKey();
+    html+=`<div class="breakdown-item">
+      <div class="breakdown-header">
+        <span class="breakdown-name">${d.name} ${d.date.getDate()} ${MON_NAMES[d.date.getMonth()].slice(0,3)}${it?' <span style="color:var(--accent2);font-size:11px">(today)</span>':''}</span>
+        <span class="breakdown-count">${d.prog.done}/${d.prog.total} — ${d.prog.pct}%</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${d.prog.pct}%"></div></div>
+    </div>`;
+  });
+  html+=`</div>`;
+  document.getElementById('tab-weekly').innerHTML=html;
+}
+
+/* ── MONTHLY ── */
+let calViewYear=new Date().getFullYear();
+let calViewMonth=new Date().getMonth();
+
+function renderMonthly(){
+  const data=getData();
+  const today=new Date();
+  const year=calViewYear,month=calViewMonth;
+  const firstDay=new Date(year,month,1).getDay();
+  const dim=new Date(year,month+1,0).getDate();
+  const mKey=`${year}-${String(month+1).padStart(2,'0')}`;
+
+  let perfectDays=0,activeDays=0,totalDone=0,totalAll=0;
+  for(let d=1;d<=dim;d++){
+    const k=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    if(data.days[k]){
+      activeDays++;
+      const prog=getDayProgress(data.days[k],data.routines);
+      totalDone+=prog.done;totalAll+=prog.total;
+      if(prog.pct===100&&prog.total>0) perfectDays++;
+    }
+  }
+
+  const mGoals=(data.monthlyGoals[mKey]||[]);
+  const mDone=mGoals.filter(g=>g.done).length;
+  const mPct=mGoals.length?Math.round(mDone/mGoals.length*100):0;
+
+  let html=`<div class="stats-grid">
+    <div class="stat"><div class="stat-num">${perfectDays}</div><div class="stat-lbl">Perfect Days</div></div>
+    <div class="stat"><div class="stat-num">${activeDays}</div><div class="stat-lbl">Active Days</div></div>
+    <div class="stat"><div class="stat-num">${totalAll===0?0:Math.round(totalDone/totalAll*100)}%</div><div class="stat-lbl">Completion</div></div>
+  </div>`;
+
+  // monthly goals
+  html+=`<div class="card">
+    <div class="section-header"><h2>${MON_NAMES[month]} Goals</h2><span style="font-size:12px;font-family:'Courier New',monospace;color:var(--text3)">${mDone}/${mGoals.length} · ${mPct}%</span></div>`;
+  if(mGoals.length){html+=`<div class="progress-bar-wrap" style="margin-bottom:12px"><div class="progress-bar-fill" style="width:${mPct}%"></div></div>`}
+  if(!mGoals.length) html+=`<div class="empty" style="padding:14px 0">No monthly goals yet.</div>`;
+  mGoals.forEach((g,i)=>{
+    html+=`<div class="goal-item ${g.done?'done-goal':''}">
+      <div class="checkbox ${g.done?'checked':''}" onclick="toggleGoal('m','${mKey}',${i})"></div>
+      <div class="goal-body"><div class="goal-txt">${escH(g.text)}</div></div>
+      <div class="goal-actions"><button class="btn-sm btn-danger" onclick="deleteGoal('m','${mKey}',${i})">✕</button></div>
+    </div>`;
+  });
+  html+=`<div class="input-row" style="margin-top:10px;margin-bottom:0">
+    <input type="text" id="mg-inp" placeholder="Add a goal for this month…" onkeydown="if(event.key==='Enter')addGoal('m','${mKey}','mg-inp')">
+    <button class="btn" onclick="addGoal('m','${mKey}','mg-inp')">Add</button>
+  </div></div>`;
+
+  // calendar heatmap with nav
+  const isCurMonth=(year===today.getFullYear()&&month===today.getMonth());
+  html+=`<div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <button class="btn-sm" onclick="calNav(-1)">← Prev</button>
+      <span style="font-family:'Courier New',monospace;font-size:14px">${MON_NAMES[month]} ${year}</span>
+      <button class="btn-sm" onclick="calNav(1)">Next →</button>
+    </div>
+    <div class="month-hdr-row">`;
+  DAY_NAMES.forEach(n=>html+=`<div class="month-dn">${n}</div>`);
+  html+=`</div><div class="month-grid">`;
+  for(let i=0;i<firstDay;i++) html+=`<div class="month-cell"></div>`;
+  for(let d=1;d<=dim;d++){
+    const k=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday=k===todayKey();
+    const dt=keyToDate(k);
+    const isFuture=dt>new Date();
+    const dd=data.days[k];
+    const prog=dd?getDayProgress(dd,data.routines):{pct:0,total:0};
+    const hasFutureTasks=isFuture&&dd&&dd.special&&dd.special.length>0;
+    const bg=(dd&&prog.total>0&&!isFuture)?heatColor(prog.pct):'var(--surface2)';
+    const col=(dd&&prog.total>0&&!isFuture)?heatText(prog.pct):'var(--text3)';
+    const dot=hasFutureTasks?`<span class="mc-dot"></span>`:'';
+    html+=`<div class="month-cell${isToday?' today':''}${hasFutureTasks?' future-tasks':''}" style="background:${bg}" onclick="openDayModal('${k}')">
+      ${dot}<span class="mc-date" style="color:${col}">${d}</span>
+      ${(dd&&prog.total>0&&!isFuture)?`<span class="mc-pct" style="color:${col}">${prog.pct}%</span>`:''}
+    </div>`;
+  }
+  html+=`</div>${legendHtml()}<p style="font-size:11px;font-family:'Courier New',monospace;color:var(--text3);margin-top:10px">💡 Click any date to view or add tasks for that day.</p></div>`;
+  document.getElementById('tab-monthly').innerHTML=html;
+}
+
+function calNav(dir){
+  calViewMonth+=dir;
+  if(calViewMonth>11){calViewMonth=0;calViewYear++}
+  if(calViewMonth<0){calViewMonth=11;calViewYear--}
+  renderMonthly();
+}
+
+/* ── DAY MODAL (click a calendar date) ── */
+function openDayModal(key){
+  const data=getData();
+  ensureDay(data,key);
+  saveRaw(data);
+  const day=data.days[key];
+  const dt=keyToDate(key);
+  const isToday=key===todayKey();
+  const isTomorrow=key===tomorrowKey();
+  const isPast=dt<new Date()&&!isToday;
+  const prog=getDayProgress(day,data.routines);
+  const dow=dt.getDay();
+  const label=dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+  let html=`<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3>${label}${isToday?' — Today':isTomorrow?' — Tomorrow':''}</h3>`;
+
+  if(!isPast){
+    html+=`<div class="input-row" style="margin-bottom:14px">
+      <input type="text" id="modal-inp" placeholder="Add a task for this day…" onkeydown="if(event.key==='Enter')modalAddTask('${key}')">
+      <button class="btn" onclick="modalAddTask('${key}')">Add</button>
+    </div>`;
+  }
+
+  // routines for this day
+  const activeR=data.routines.filter(r=>routineAppliesToDay(r,dow)&&(r.id in day.routine));
+  if(activeR.length){
+    html+=`<div style="margin-bottom:12px"><h2>Routines</h2>
+      <div class="progress-bar-wrap" style="margin-bottom:8px"><div class="progress-bar-fill" style="width:${prog.pct}%"></div></div>`;
+    activeR.forEach(r=>{
+      const done=!!day.routine[r.id];
+      html+=`<div class="task-item ${done?'done':''}" style="margin-bottom:6px">
+        <div class="checkbox ${done?'checked':''}" onclick="toggleRoutine('${key}','${r.id}');openDayModal('${key}')"></div>
+        <span class="task-text">${escH(r.text)}</span>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  // special tasks
+  html+=`<div><h2>Tasks${isPast?' (past)':''}</h2>`;
+  if(!day.special.length) html+=`<div class="empty" style="padding:10px 0">No tasks.</div>`;
+  day.special.forEach((s,i)=>{
+    html+=`<div class="task-item ${s.done?'done':''}" style="margin-bottom:6px">
+      <div class="checkbox ${s.done?'checked':''}" onclick="toggleSpecial('${key}',${i});openDayModal('${key}')"></div>
+      <span class="task-text">${escH(s.text)}</span>
+      <button class="btn-sm btn-danger" onclick="deleteSpecial('${key}',${i});openDayModal('${key}')">✕</button>
+    </div>`;
+  });
+  html+=`</div></div></div>`;
+  document.getElementById('modal-root').innerHTML=html;
+  setTimeout(()=>{const el=document.getElementById('modal-inp');if(el)el.focus()},100);
+}
+
+function modalAddTask(key){
+  const inp=document.getElementById('modal-inp');
+  const text=inp.value.trim();if(!text)return;
+  const d=getData();ensureDay(d,key);
+  d.days[key].special.push({text,done:false,created:Date.now()});
+  saveRaw(d);inp.value='';
+  openDayModal(key);
+  if(activeTab==='monthly'||activeTab==='weekly') render();
+}
+function closeModal(){document.getElementById('modal-root').innerHTML=''}
+
+/* ── GOALS ── */
+function renderGoals(){
+  const data=getData();
+  const today=new Date();
+  const wk=weekKey(today),mk=monthKey(today);
+  const wGoals=data.weeklyGoals[wk]||[];
+  const mGoals=data.monthlyGoals[mk]||[];
+  const wDone=wGoals.filter(g=>g.done).length;
+  const mDone=mGoals.filter(g=>g.done).length;
+  const wPct=wGoals.length?Math.round(wDone/wGoals.length*100):0;
+  const mPct=mGoals.length?Math.round(mDone/mGoals.length*100):0;
+
+  let html=`<div class="grid2">
+  <div class="card">
+    <div class="section-header"><h2>Weekly Goals</h2><span style="font-size:12px;font-family:'Courier New',monospace;color:var(--text3)">${wDone}/${wGoals.length}</span></div>`;
+  if(wGoals.length){html+=`<div class="progress-bar-wrap" style="margin-bottom:14px"><div class="progress-bar-fill" style="width:${wPct}%"></div></div>`}
+  if(!wGoals.length) html+=`<div class="empty">No weekly goals.</div>`;
+  wGoals.forEach((g,i)=>{
+    html+=`<div class="goal-item ${g.done?'done-goal':''}">
+      <div class="checkbox ${g.done?'checked':''}" onclick="toggleGoal('w','${wk}',${i})"></div>
+      <div class="goal-body"><div class="goal-txt">${escH(g.text)}</div></div>
+      <button class="btn-sm btn-danger" onclick="deleteGoal('w','${wk}',${i})">✕</button>
+    </div>`;
+  });
+  html+=`<div class="input-row" style="margin-top:12px;margin-bottom:0">
+    <input type="text" id="wg2-inp" placeholder="Add a weekly goal…" onkeydown="if(event.key==='Enter')addGoal('w','${wk}','wg2-inp')">
+    <button class="btn" onclick="addGoal('w','${wk}','wg2-inp')">Add</button>
+  </div></div>
+
+  <div class="card">
+    <div class="section-header"><h2>Monthly Goals</h2><span style="font-size:12px;font-family:'Courier New',monospace;color:var(--text3)">${mDone}/${mGoals.length}</span></div>`;
+  if(mGoals.length){html+=`<div class="progress-bar-wrap" style="margin-bottom:14px"><div class="progress-bar-fill" style="width:${mPct}%"></div></div>`}
+  if(!mGoals.length) html+=`<div class="empty">No monthly goals.</div>`;
+  mGoals.forEach((g,i)=>{
+    html+=`<div class="goal-item ${g.done?'done-goal':''}">
+      <div class="checkbox ${g.done?'checked':''}" onclick="toggleGoal('m','${mk}',${i})"></div>
+      <div class="goal-body"><div class="goal-txt">${escH(g.text)}</div></div>
+      <button class="btn-sm btn-danger" onclick="deleteGoal('m','${mk}',${i})">✕</button>
+    </div>`;
+  });
+  html+=`<div class="input-row" style="margin-top:12px;margin-bottom:0">
+    <input type="text" id="mg2-inp" placeholder="Add a monthly goal…" onkeydown="if(event.key==='Enter')addGoal('m','${mk}','mg2-inp')">
+    <button class="btn" onclick="addGoal('m','${mk}','mg2-inp')">Add</button>
+  </div></div></div>`;
+  document.getElementById('tab-goals').innerHTML=html;
+}
+
+function addGoal(type,key,inpId){
+  const inp=document.getElementById(inpId);
+  const text=inp.value.trim();if(!text)return;
+  const d=getData();
+  const bucket=type==='w'?d.weeklyGoals:d.monthlyGoals;
+  if(!bucket[key]) bucket[key]=[];
+  bucket[key].push({text,done:false,created:Date.now()});
+  saveRaw(d);inp.value='';render();
+}
+function toggleGoal(type,key,i){
+  const d=getData();
+  const bucket=type==='w'?d.weeklyGoals:d.monthlyGoals;
+  bucket[key][i].done=!bucket[key][i].done;
+  saveRaw(d);render();
+}
+function deleteGoal(type,key,i){
+  const d=getData();
+  const bucket=type==='w'?d.weeklyGoals:d.monthlyGoals;
+  bucket[key].splice(i,1);
+  saveRaw(d);render();
+}
+
+/* ── SETTINGS / ROUTINES ── */
+let newRoutineDays=[];
+
+function renderSettings(){
+  const data=getData();
+  const active=data.routines.filter(r=>!r.deletedAt);
+
+  let html=`<div class="card">
+    <h2>Add a Routine</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6">Choose specific days, or leave all unselected to repeat every day.</p>
+    <div style="font-size:12px;font-family:'Courier New',monospace;color:var(--text3);margin-bottom:6px">ACTIVE ON:</div>
+    <div class="day-picker" id="dp">`;
+  DAY_SH.forEach((n,i)=>{
+    html+=`<button class="dpbtn ${newRoutineDays.includes(i)?'on':''}" onclick="toggleDP(${i})">${n}</button>`;
+  });
+  const dayLabel=newRoutineDays.length?newRoutineDays.map(i=>DAY_NAMES[i]).join(', '):'Every day';
+  html+=`</div><div style="font-size:11px;font-family:'Courier New',monospace;color:var(--accent2);margin-bottom:12px">${dayLabel}</div>
+    <div class="input-row">
+      <input type="text" id="ri" placeholder="E.g. Workout, Read 20 pages, Meditate…" onkeydown="if(event.key==='Enter')addRoutine()">
+      <button class="btn" onclick="addRoutine()">Add</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your Routines (${active.length})</h2>`;
+  if(!active.length) html+=`<div class="empty">No routines yet.</div>`;
+  active.forEach(r=>{
+    const dl=r.days&&r.days.length?r.days.map(i=>DAY_NAMES[i]).join(', '):'Every day';
+    html+=`<div class="ritem">
+      <div class="ritem-body">
+        <div class="ritem-name">${escH(r.text)}</div>
+        <div class="ritem-days">${dl}</div>
+      </div>
+      <button class="btn-sm btn-danger" onclick="deleteRoutine('${r.id}')">Remove</button>
+    </div>`;
+  });
+  html+=`</div>
+
+  <div class="card">
+    <h2>How it works</h2>
+    <div class="about-block">
+      <p><strong>Routines</strong> — Recurring habits. Pick specific days or leave blank for every day. Removing a routine <em>preserves all past progress</em>.</p>
+      <p style="margin-top:10px"><strong>Scheduled Routines</strong> — e.g. "Workout" on Mon–Sat only. They only appear on selected days.</p>
+      <p style="margin-top:10px"><strong>Tomorrow tab</strong> — Plan tasks and see routines for tomorrow before the day begins.</p>
+      <p style="margin-top:10px"><strong>Calendar click</strong> — Click any date in the Monthly view to add or view tasks for that day.</p>
+      <p style="margin-top:10px"><strong>Goals</strong> — Weekly and monthly goals tracked separately in the Goals tab.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Data</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px">All data is stored locally. Export a backup anytime.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="exportData()" style="background:var(--text2)">Export Backup</button>
+      <button class="btn-sm btn-danger" onclick="clearData()" style="padding:9px 16px;font-size:13px">Clear All Data</button>
+    </div>
+    <div style="margin-top:12px;padding-top:12px;border-top:.5px solid var(--border)">
+      <p style="font-size:13px;color:var(--text2);margin-bottom:10px">If your old data didn\'t load automatically, click below to force re-import from the previous version:</p>
+      <button class="btn-sm" onclick="forceMigrate()" style="padding:8px 14px;font-size:12px">↩ Re-import from previous version</button>
+      <div id="migrate-status" style="font-size:12px;font-family:\'Courier New\',monospace;margin-top:8px;color:var(--accent2)"></div>
+    </div>
+  </div>`;
+  document.getElementById('tab-settings').innerHTML=html;
+}
+
+function toggleDP(i){
+  const idx=newRoutineDays.indexOf(i);
+  if(idx===-1) newRoutineDays.push(i);
+  else newRoutineDays.splice(idx,1);
+  newRoutineDays.sort((a,b)=>a-b);
+  renderSettings();
+  setTimeout(()=>{const el=document.getElementById('ri');if(el)el.focus()},30);
+}
+
+function addRoutine(){
+  const inp=document.getElementById('ri');
+  const text=inp.value.trim();if(!text)return;
+  const data=getData();
+  const id='r_'+Date.now();
+  const days=newRoutineDays.length?[...newRoutineDays]:null;
+  data.routines.push({id,text,days,deletedAt:null});
+  // inject into today if applicable
+  const tk=todayKey(),dow=new Date().getDay();
+  if(!days||days.includes(dow)){
+    ensureDay(data,tk);
+    if(!(id in data.days[tk].routine)) data.days[tk].routine[id]=false;
+  }
+  saveRaw(data);inp.value='';newRoutineDays=[];render();
+}
+
+function deleteRoutine(id){
+  if(!confirm('Remove this routine from future days?\nPast progress is fully preserved.')) return;
+  const data=getData();
+  const r=data.routines.find(x=>x.id===id);
+  if(r) r.deletedAt=Date.now();
+  // remove from today (and tomorrow) but not past
+  [todayKey(),tomorrowKey()].forEach(k=>{
+    if(data.days[k]&&data.days[k].routine) delete data.days[k].routine[id];
+  });
+  saveRaw(data);render();
+}
+
+/* ── helpers ── */
+function legendHtml(){
+  return `<div class="legend">
+    <span class="legend-label">Progress:</span>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--heat0);border:.5px solid var(--heat0-border)"></div>0%</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#C0DD97"></div>1–29%</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#97C459"></div>30–59%</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#639922"></div>60–89%</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3B6D11"></div>90–100%</div>
+  </div>`;
+}
+function heatColor(pct){
+  if(pct===0) return 'var(--heat0)';
+  if(pct<30) return '#C0DD97';
+  if(pct<60) return '#97C459';
+  if(pct<90) return '#639922';
+  return '#3B6D11';
+}
+function heatText(pct){return pct>55?'#ffffff':'#2C2C2A'}
+function escH(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function forceMigrate(){
+  // Force re-run migration regardless of _migrated flag
+  const statusEl=document.getElementById('migrate-status');
+  try{
+    const v2raw=localStorage.getItem('taskflow_v2');
+    if(!v2raw){
+      if(statusEl) statusEl.textContent='No previous version data found in this browser.';
+      return;
+    }
+    const old=JSON.parse(v2raw);
+    if(!old||(!old.routines&&!old.days)){
+      if(statusEl) statusEl.textContent='Previous data is empty.';
+      return;
+    }
+    const cur={
+      _migrated:true,
+      routines:[],
+      days:{},
+      weeklyGoals:{},
+      monthlyGoals:{}
+    };
+    if(old.days&&typeof old.days==='object'){
+      cur.days=JSON.parse(JSON.stringify(old.days));
+    }
+    if(Array.isArray(old.routines)){
+      old.routines.forEach(r=>{
+        cur.routines.push({id:r.id,text:r.text,days:r.days||null,deletedAt:r.deletedAt||null});
+      });
+    }
+    localStorage.setItem('taskflow_v3',JSON.stringify(cur));
+    const msg='✓ Imported '+cur.routines.length+' routines and '+Object.keys(cur.days).length+' days of history.';
+    if(statusEl) statusEl.textContent=msg;
+    setTimeout(()=>render(),300);
+  }catch(e){
+    if(statusEl) statusEl.textContent='Error: '+e.message;
+    console.error(e);
+  }
+}
+
+function exportData(){
+  const d=getData();
+  const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  const u=URL.createObjectURL(b);const a=document.createElement('a');
+  a.href=u;a.download='taskflow-backup-'+todayKey()+'.json';a.click();URL.revokeObjectURL(u);
+}
+function clearData(){
+  if(!confirm('Delete ALL tasks, routines, and goals?')) return;
+  localStorage.removeItem('taskflow_v3');render();
+}
+
+/* ── init ── */
+migrateV2();
+applyTheme();
+document.getElementById('date-badge').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+// Show migration success banner if just migrated
+(function(){
+  try{
+    const v3=JSON.parse(localStorage.getItem('taskflow_v3')||'{}');
+    const v2=localStorage.getItem('taskflow_v2');
+    if(v2 && v3._migrated && v3.routines && v3.routines.length>0){
+      const banner=document.createElement('div');
+      banner.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#3B6D11;color:white;font-family:"Courier New",monospace;font-size:13px;padding:10px 20px;border-radius:20px;z-index:999;box-shadow:0 4px 16px rgba(0,0,0,.2)';
+      banner.textContent='✓ Previous data loaded — '+v3.routines.length+' routines & '+Object.keys(v3.days||{}).length+' days of history';
+      document.body.appendChild(banner);
+      setTimeout(()=>banner.remove(),5000);
+    }
+  }catch(e){}
+})();
+
+render();
+</script>
+</body>
+</html>
